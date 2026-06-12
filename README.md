@@ -1,90 +1,179 @@
-# Bidirectional SSH Connectivity Lab  
-## Understanding Linux Client/Server Role Reversal with Secure Remote Access
+# Bidirectional SSH Connectivity Lab
+
+## Understanding Linux SSH Client/Server Role Reversal in a Safe Homelab
 
 ---
 
 ## 1. Overview
 
-This lab documents a bidirectional SSH connectivity exercise between two Linux systems in a controlled homelab environment.
+This report documents a bidirectional SSH connectivity lab between two Linux systems in a controlled homelab environment.
 
-The objective was to understand how SSH roles change depending on the direction of the connection:
+The goal of this lab was to understand a key operational concept:
 
-```text
-Machine A → Machine B
-Machine A = SSH client
-Machine B = SSH server
+> A Linux machine is not permanently a “client” or a “server”.
+> Its role depends on the direction of the SSH connection.
 
-Machine B → Machine A
-Machine B = SSH client
-Machine A = SSH server
-```
+The lab covers:
 
-This lab focused on:
-
-- SSH client/server role reversal;
-- installing and enabling the SSH server service;
-- verifying port 22 listening state;
-- checking firewall rules;
-- testing connectivity with `ping`;
-- understanding SSH host fingerprint verification;
-- avoiding exposure of sensitive information in public documentation.
-
-> Security note: all IP addresses, usernames, hostnames, fingerprints and keys in this report are anonymized or shown as examples only.
+* SSH client/server role reversal;
+* the difference between `openssh-client` and `openssh-server`;
+* verifying that `sshd` is active;
+* checking whether TCP port 22 is listening;
+* testing network reachability with `ping`;
+* checking firewall rules with UFW;
+* understanding SSH host fingerprint verification;
+* using safe placeholders in public documentation.
 
 ---
 
-## 2. Lab Scenario
+## 2. Security and Privacy Note
 
-The lab simulates two Linux machines:
+This report intentionally avoids exposing sensitive information.
 
-| Role | Description |
-|---|---|
-| Linux Machine A | Main workstation |
-| Linux Machine B | Secondary Linux system / VM |
-| Protocol | SSH |
-| Port | TCP/22 |
-| Environment | Homelab / virtualized network |
-| Data exposure | No real IPs, hostnames, usernames or keys |
+No real values are included for:
 
-The exercise was performed in two directions:
+* private IP addresses;
+* public IP addresses;
+* usernames;
+* hostnames;
+* SSH public keys;
+* SSH private keys;
+* SSH fingerprints;
+* screenshots;
+* tokens;
+* personal account details.
+
+The following placeholders are used throughout the report:
 
 ```text
-Direction 1: Machine A → Machine B
-Direction 2: Machine B → Machine A
+<LINUX_MACHINE_A>
+<LINUX_MACHINE_B>
+<TARGET_IP>
+<REMOTE_USER>
+<PRIVATE_KEY>
+<PUBLIC_KEY>
+<LAB_HOST>
+<LINUX_SERVER>
 ```
 
-The key lesson:
-
-> A machine is not permanently a “client” or a “server”.  
-> Its role depends on the direction of the connection.
+Public technical documentation should show the method, not private environment details.
 
 ---
 
-## 3. SSH Role Model
+## 3. Lab Scenario
 
-SSH uses a client/server model.
+The lab simulates two Linux systems:
 
-### SSH client
+| Placeholder         | Description                     |
+| ------------------- | ------------------------------- |
+| `<LINUX_MACHINE_A>` | First Linux machine in the lab  |
+| `<LINUX_MACHINE_B>` | Second Linux machine in the lab |
+| `<TARGET_IP>`       | Anonymized target IP address    |
+| `<REMOTE_USER>`     | Anonymized remote Linux user    |
+| Protocol            | SSH                             |
+| Port                | TCP/22                          |
+| Environment         | Homelab / virtualized network   |
 
-The SSH client is the machine that starts the connection.
+The lab was performed in two directions:
+
+```text
+Direction 1: <LINUX_MACHINE_A> → <LINUX_MACHINE_B>
+Direction 2: <LINUX_MACHINE_B> → <LINUX_MACHINE_A>
+```
+
+This was done to verify that SSH roles change depending on the connection direction.
+
+---
+
+## 4. Core Concept: SSH Role Reversal
+
+SSH follows a client/server model.
+
+### Direction 1
+
+```text
+<LINUX_MACHINE_A> → <LINUX_MACHINE_B>
+```
+
+In this direction:
+
+```text
+<LINUX_MACHINE_A> = SSH client
+<LINUX_MACHINE_B> = SSH server
+```
+
+The SSH command structure is:
+
+```bash
+ssh <REMOTE_USER>@<TARGET_IP>
+```
+
+Here, `<TARGET_IP>` represents the IP address of `<LINUX_MACHINE_B>`.
+
+---
+
+### Direction 2
+
+```text
+<LINUX_MACHINE_B> → <LINUX_MACHINE_A>
+```
+
+In this direction:
+
+```text
+<LINUX_MACHINE_B> = SSH client
+<LINUX_MACHINE_A> = SSH server
+```
+
+The SSH command structure is still:
+
+```bash
+ssh <REMOTE_USER>@<TARGET_IP>
+```
+
+But now `<TARGET_IP>` represents the IP address of `<LINUX_MACHINE_A>`.
+
+The important lesson is:
+
+> SSH direction determines the role.
+> The machine starting the connection is the client.
+> The machine receiving the connection must run the SSH server.
+
+---
+
+## 5. SSH Client vs SSH Server
+
+A Linux machine can have an SSH client, an SSH server, or both.
+
+### SSH client package
+
+```text
+openssh-client
+```
+
+This allows a machine to connect to other SSH servers.
 
 Example:
 
 ```bash
-ssh <remote_user>@<target_ip>
+ssh <REMOTE_USER>@<TARGET_IP>
 ```
 
-### SSH server
+### SSH server package
 
-The SSH server is the machine that receives the connection.
+```text
+openssh-server
+```
 
-The server-side process is:
+This allows other machines to connect to the system through SSH.
+
+The server-side daemon is:
 
 ```text
 sshd
 ```
 
-The SSH daemon listens for incoming connections, usually on:
+The SSH daemon usually listens on:
 
 ```text
 TCP port 22
@@ -92,110 +181,48 @@ TCP port 22
 
 ---
 
-## 4. Direction 1 — Machine A Connects to Machine B
-
-In the first test, Machine A acted as the SSH client.
-
-```text
-Machine A → Machine B
-```
-
-The command structure was:
-
-```bash
-ssh <remote_user>@<MACHINE_B_IP>
-```
-
-In this direction:
-
-```text
-Machine A = SSH client
-Machine B = SSH server
-```
-
-The SSH server had to be active on Machine B.
-
----
-
-## 5. Direction 2 — Machine B Connects to Machine A
-
-In the second test, the direction was reversed:
-
-```text
-Machine B → Machine A
-```
-
-The command structure became:
-
-```bash
-ssh <remote_user>@<MACHINE_A_IP>
-```
-
-In this direction:
-
-```text
-Machine B = SSH client
-Machine A = SSH server
-```
-
-This means Machine A also needed to have an active SSH server.
-
-This was the main learning point of the lab.
-
----
-
 ## 6. Installing the SSH Server
 
-If a Linux machine only needs to connect to other systems, it only needs the SSH client.
+If a Linux machine needs to receive SSH connections, the SSH server must be installed.
 
-If it must receive SSH connections, it needs the SSH server.
-
-### SSH client
-
-```text
-openssh-client
-```
-
-Allows the machine to connect to remote SSH servers.
-
-### SSH server
-
-```text
-openssh-server
-```
-
-Allows other machines to connect to this system through SSH.
-
-On Debian/Ubuntu-based systems, the SSH server can be installed with:
+On Debian/Ubuntu-based systems:
 
 ```bash
 sudo apt update
 sudo apt install openssh-server
 ```
 
-Then enabled and started with:
+To enable and start the SSH server immediately:
 
 ```bash
 sudo systemctl enable --now ssh
 ```
 
+This makes the machine capable of accepting incoming SSH connections.
+
 ---
 
-## 7. Verifying SSH Service Status
+## 7. Verifying SSH Server Status
 
-To check whether the SSH server is running:
+To verify whether the SSH server is active:
 
 ```bash
 systemctl status ssh
 ```
 
-Expected indication:
+Expected state:
 
 ```text
 active (running)
 ```
 
-To check whether the SSH daemon is listening on port 22:
+This confirms that the SSH service is running.
+
+---
+
+## 8. Verifying Port 22 Listening State
+
+To check whether the SSH daemon is listening on TCP port 22:
 
 ```bash
 ss -tulpn | grep :22
@@ -215,13 +242,13 @@ Interpretation:
 [::]:22    = listening on IPv6 interfaces
 ```
 
-This confirms that the machine is ready to receive SSH connections.
+If port 22 is listening, the machine is ready to receive SSH connections, assuming firewall rules allow it.
 
 ---
 
-## 8. Checking Local IP Addresses
+## 9. Identifying Local IP Addresses
 
-To identify the local IP addresses of a Linux machine:
+To display the IP addresses assigned to a Linux machine:
 
 ```bash
 hostname -I
@@ -237,111 +264,109 @@ These are example addresses only.
 
 A Linux homelab may show multiple IP addresses because of:
 
-- physical network interfaces;
-- Wi-Fi interfaces;
-- Ethernet interfaces;
-- virtual bridges;
-- libvirt NAT networks;
-- host-only networks;
-- Docker networks;
-- VPN interfaces.
+* physical network interfaces;
+* Wi-Fi interfaces;
+* Ethernet interfaces;
+* virtual bridges;
+* libvirt NAT networks;
+* host-only networks;
+* Docker networks;
+* VPN interfaces.
 
 Example interpretation:
 
 ```text
-10.0.0.25       = possible real LAN address
-192.168.122.1   = possible libvirt bridge/NAT interface
-192.168.56.1    = possible host-only or virtual bridge
+10.0.0.25       = example LAN address
+192.168.122.1   = example libvirt bridge/NAT interface
+192.168.56.1    = example virtual or host-only adapter
 ```
 
-Addresses ending in `.1` often represent gateways or virtual bridge interfaces.
+Addresses ending in `.1` often represent gateways or bridge interfaces.
 
 They are not always the correct SSH target.
 
-For public documentation, use placeholders:
+For public documentation, the selected target address should be written as:
 
 ```text
-<MACHINE_A_IP>
-<MACHINE_B_IP>
+<TARGET_IP>
 ```
 
 ---
 
-## 9. Testing Network Reachability
+## 10. Testing Network Reachability
 
-Before troubleshooting SSH itself, basic network reachability should be tested.
-
-From one machine to the other:
+Before troubleshooting SSH itself, basic network connectivity should be tested.
 
 ```bash
 ping <TARGET_IP>
 ```
 
-Successful output usually shows:
+If the ping succeeds, the systems can reach each other at the network level.
+
+Example successful output:
 
 ```text
 64 bytes from <TARGET_IP>: icmp_seq=1 ttl=64 time=0.5 ms
 ```
 
-If ping works, basic network connectivity exists.
-
 If ping fails, possible causes include:
 
-- wrong IP address;
-- target machine offline;
-- network isolation;
-- firewall blocking ICMP;
-- wrong virtual network;
-- routing issue.
+* mistyped IP address;
+* target machine offline;
+* wrong network;
+* virtual network isolation;
+* firewall blocking ICMP;
+* routing issue.
 
-Important lesson:
+Important operational rule:
 
-> If SSH fails, first verify the IP address and basic network reachability before changing SSH configuration.
+> If SSH fails, verify the IP address and basic connectivity before changing SSH configuration.
 
 ---
 
-## 10. Common Error: Mistyped IP Address
+## 11. Common Error: Mistyped IP Address
 
-A simple but realistic error is typing the wrong IP address.
+A realistic troubleshooting mistake is mistyping an IP address.
 
 Example mistake:
 
 ```bash
-ssh <remote_user>@198.168.122.95
+ssh <REMOTE_USER>@198.168.122.95
 ```
 
 Correct example:
 
 ```bash
-ssh <remote_user>@192.168.122.95
+ssh <REMOTE_USER>@192.168.122.95
 ```
 
-This kind of typo can cause unnecessary troubleshooting.
+This type of error can cause unnecessary troubleshooting.
 
-Operational checklist:
+Basic checklist:
 
 ```text
-1. Verify the IP address.
+1. Verify the target IP address.
 2. Check that the target machine is powered on.
 3. Test ping.
-4. Check whether SSH is listening on port 22.
-5. Check firewall rules.
-6. Try SSH again.
+4. Check that SSH is running.
+5. Check that port 22 is listening.
+6. Check firewall rules.
+7. Retry the SSH connection.
 ```
 
 ---
 
-## 11. Firewall Check
+## 12. Firewall Verification with UFW
 
-If the SSH server is running but the connection still fails, firewall rules should be checked.
+If the SSH server is active but the connection fails, firewall rules should be checked.
 
-On systems using UFW:
+To check UFW status:
 
 ```bash
 sudo ufw status
 ```
 
-If UFW is active, allow SSH:
+To allow SSH traffic:
 
 ```bash
 sudo ufw allow ssh
@@ -353,24 +378,24 @@ or:
 sudo ufw allow 22/tcp
 ```
 
-Example output:
+Example result:
 
 ```text
 Rule added
 Rule added (v6)
 ```
 
-This allows inbound SSH connections on TCP port 22.
+This allows inbound SSH traffic on TCP port 22.
 
 ---
 
-## 12. SSH Host Fingerprint Verification
+## 13. First SSH Connection and Host Fingerprint
 
-During the first SSH connection to a new server, SSH may display a message like:
+During the first SSH connection to a new server, SSH may display a message similar to:
 
 ```text
 The authenticity of host '<TARGET_IP>' can't be established.
-ED25519 key fingerprint is SHA256:<example_fingerprint>.
+ED25519 key fingerprint is SHA256:<EXAMPLE_FINGERPRINT>.
 Are you sure you want to continue connecting (yes/no/[fingerprint])?
 ```
 
@@ -384,92 +409,68 @@ If the fingerprint is trusted, type:
 yes
 ```
 
-After that, the server identity is saved in:
+After confirmation, the server identity is stored in:
 
 ```bash
 ~/.ssh/known_hosts
 ```
 
+---
+
+## 14. User SSH Keys vs Server Host Keys
+
+A key lesson from this lab is the difference between user SSH keys and server host keys.
+
+| Element           | Purpose                                              |
+| ----------------- | ---------------------------------------------------- |
+| `<PRIVATE_KEY>`   | Private user key. Stays on the client. Never shared. |
+| `<PUBLIC_KEY>`    | Public user key. Can be copied to the server.        |
+| SSH host key      | Identifies the SSH server.                           |
+| `known_hosts`     | Stores trusted server identities.                    |
+| `authorized_keys` | Stores public keys allowed to log in.                |
+
 Important distinction:
 
 ```text
-User SSH key        = identifies the user
-SSH host key        = identifies the server
-known_hosts         = stores trusted server identities
-authorized_keys     = stores public keys allowed to log in
+User SSH key = identifies the user
+SSH host key = identifies the server
 ```
+
+These are different concepts and should not be confused.
 
 ---
 
-## 13. SSH Key Concepts
+## 15. Testing SSH Access
 
-SSH keys are different from SSH host fingerprints.
-
-### User key pair
-
-```text
-<private_key> = stays on the client
-<public_key>  = can be copied to the server
-```
-
-The private key must never be shared.
-
-### Server host key
-
-The server has its own host keys stored under:
+Generic SSH syntax:
 
 ```bash
-/etc/ssh/
+ssh <REMOTE_USER>@<TARGET_IP>
 ```
 
-Example generic file:
+Direction 1 example:
 
-```text
-ssh_host_ed25519_key.pub
+```bash
+ssh <REMOTE_USER>@<TARGET_IP>
 ```
 
-The host key fingerprint allows clients to verify that they are connecting to the expected server.
+Where `<TARGET_IP>` represents `<LINUX_MACHINE_B>`.
+
+Direction 2 example:
+
+```bash
+ssh <REMOTE_USER>@<TARGET_IP>
+```
+
+Where `<TARGET_IP>` represents `<LINUX_MACHINE_A>`.
+
+The syntax is the same, but the target changes.
 
 ---
 
-## 14. Testing SSH Access
+## 16. Optional SSH Key-Based Authentication
 
-Generic SSH connection command:
-
-```bash
-ssh <remote_user>@<TARGET_IP>
-```
-
-Direction 1:
-
-```bash
-ssh <user_on_machine_b>@<MACHINE_B_IP>
-```
-
-Direction 2:
-
-```bash
-ssh <user_on_machine_a>@<MACHINE_A_IP>
-```
-
-If the server fingerprint is shown for the first time, verify it and type:
-
-```text
-yes
-```
-
-Then authenticate using the configured method:
-
-- password;
-- SSH key;
-- temporary support account;
-- temporary support credential.
-
----
-
-## 15. Optional SSH Key-Based Login
-
-If using key-based authentication, create or use an existing key pair on the client machine.
+For stronger authentication, SSH keys can be used.
 
 Generic key generation command:
 
@@ -480,29 +481,29 @@ ssh-keygen -t ed25519 -C "lab-key"
 Copy the public key to the target server:
 
 ```bash
-ssh-copy-id <remote_user>@<TARGET_IP>
+ssh-copy-id <REMOTE_USER>@<TARGET_IP>
 ```
 
 Test public key authentication:
 
 ```bash
-ssh -o PreferredAuthentications=publickey <remote_user>@<TARGET_IP>
+ssh -o PreferredAuthentications=publickey <REMOTE_USER>@<TARGET_IP>
 ```
 
-If login succeeds without asking for the remote account password, key-based authentication works.
+If login succeeds without asking for the remote account password, SSH key-based authentication works.
 
 ---
 
-## 16. SSH File Permissions
+## 17. SSH File Permissions
 
-SSH is strict about permissions.
+SSH is strict about file permissions.
 
 Recommended generic permissions:
 
 ```bash
 chmod 700 ~/.ssh
-chmod 600 ~/.ssh/<private_key>
-chmod 644 ~/.ssh/<public_key>
+chmod 600 ~/.ssh/<PRIVATE_KEY>
+chmod 644 ~/.ssh/<PUBLIC_KEY>
 chmod 644 ~/.ssh/known_hosts
 chmod 755 ~
 ```
@@ -510,22 +511,22 @@ chmod 755 ~
 Expected model:
 
 ```text
-/home/user              755
-/home/user/.ssh         700
-<private_key>           600
-<public_key>            644
-known_hosts             644
+/home/<LOCAL_USER>              755
+/home/<LOCAL_USER>/.ssh         700
+<PRIVATE_KEY>                   600
+<PUBLIC_KEY>                    644
+known_hosts                     644
 ```
 
-The private key should never be exposed in screenshots, GitHub repositories, chats or documentation.
+The private key must never be exposed in screenshots, public repositories, chats, or documentation.
 
 ---
 
-## 17. Stopping SSH Server After the Lab
+## 18. Stopping SSH Server After the Lab
 
 On a personal workstation, it may not be necessary to keep the SSH server running permanently.
 
-To stop the SSH service:
+To stop SSH:
 
 ```bash
 sudo systemctl stop ssh
@@ -537,7 +538,7 @@ To prevent SSH from starting automatically at boot:
 sudo systemctl disable ssh
 ```
 
-To verify status:
+To verify the status:
 
 ```bash
 systemctl status ssh
@@ -553,128 +554,191 @@ This reduces unnecessary exposure after the exercise.
 
 ---
 
-## 18. Commands Summary
+## 19. Commands Summary
+
+### Identify IP addresses
 
 ```bash
 hostname -I
+```
+
+### Test reachability
+
+```bash
 ping <TARGET_IP>
-ssh <remote_user>@<TARGET_IP>
+```
+
+### Connect through SSH
+
+```bash
+ssh <REMOTE_USER>@<TARGET_IP>
+```
+
+### Install SSH server
+
+```bash
 sudo apt update
 sudo apt install openssh-server
+```
+
+### Enable and start SSH server
+
+```bash
 sudo systemctl enable --now ssh
+```
+
+### Check SSH service
+
+```bash
 systemctl status ssh
+```
+
+### Check listening port
+
+```bash
 ss -tulpn | grep :22
+```
+
+### Check firewall
+
+```bash
 sudo ufw status
+```
+
+### Allow SSH through firewall
+
+```bash
 sudo ufw allow ssh
+```
+
+### Stop SSH server after lab
+
+```bash
 sudo systemctl stop ssh
 sudo systemctl disable ssh
 ```
 
----
+### Remove temporary firewall rule
 
-## 19. Common Mistakes Observed
-
-This lab helps prevent several common mistakes:
-
-- assuming SSH works both ways automatically;
-- forgetting that the receiving machine needs `openssh-server`;
-- confusing SSH client and SSH server roles;
-- typing the wrong IP address;
-- confusing user SSH keys with server host keys;
-- ignoring the SSH fingerprint prompt;
-- leaving SSH server enabled after a temporary lab;
-- exposing real IP addresses, usernames or keys in documentation.
-
----
-
-## 20. Security Notes
-
-This report intentionally avoids exposing:
-
-- real private IP addresses;
-- real public IP addresses;
-- real usernames;
-- hostnames;
-- SSH fingerprints;
-- SSH public keys;
-- SSH private keys;
-- screenshots containing sensitive data.
-
-Use placeholders such as:
-
-```text
-<MACHINE_A_IP>
-<MACHINE_B_IP>
-<TARGET_IP>
-<remote_user>
-<private_key>
-<public_key>
-<LAB_HOST>
-<LINUX_SERVER>
+```bash
+sudo ufw delete allow ssh
 ```
 
-Public documentation should show the method, not private environment details.
+---
+
+## 20. Common Mistakes Avoided
+
+This lab helps avoid several common mistakes:
+
+* assuming SSH works both ways automatically;
+* forgetting that the receiving machine needs `openssh-server`;
+* confusing SSH client and SSH server roles;
+* confusing `ssh_config` and `sshd_config`;
+* mistyping the target IP address;
+* confusing user SSH keys with server host keys;
+* ignoring the SSH fingerprint prompt;
+* leaving SSH server enabled after a temporary lab;
+* exposing real IP addresses, usernames, hostnames, keys, or fingerprints in public documentation.
 
 ---
 
-## 21. Lessons Learned
+## 21. Security Notes
 
-This lab reinforced several important Linux and cybersecurity concepts:
+This report follows safe documentation practices.
 
-- SSH uses a client/server model.
-- A machine can be client or server depending on the connection direction.
-- The SSH server process is `sshd`.
-- Port 22 must be listening on the receiving machine.
-- Firewalls can block SSH even when the service is running.
-- First-time SSH connections require host fingerprint verification.
-- User keys and host keys are different.
-- Public documentation must be sanitized.
+It does not include:
+
+* real private IP addresses;
+* real public IP addresses;
+* real usernames;
+* real hostnames;
+* real SSH fingerprints;
+* SSH public key contents;
+* SSH private key contents;
+* screenshots containing sensitive data.
+
+Safe placeholders used:
+
+```text
+<LINUX_MACHINE_A>
+<LINUX_MACHINE_B>
+<TARGET_IP>
+<REMOTE_USER>
+<PRIVATE_KEY>
+<PUBLIC_KEY>
+<LAB_HOST>
+<LINUX_SERVER>
+<LOCAL_USER>
+```
 
 ---
 
-## 22. Final Outcome
+## 22. Lessons Learned
+
+This lab reinforced several important Linux and cybersecurity fundamentals:
+
+* SSH uses a client/server model.
+* A machine can be client or server depending on the connection direction.
+* The receiving machine must run `sshd`.
+* The SSH server usually listens on TCP port 22.
+* `openssh-client` and `openssh-server` serve different roles.
+* Firewalls can block SSH even when the service is running.
+* First-time SSH connections require host fingerprint verification.
+* User SSH keys and server host keys are different.
+* Public documentation must be sanitized before publication.
+
+---
+
+## 23. Final Outcome
 
 The bidirectional SSH lab was successful.
 
 The exercise verified:
 
 ```text
-Machine A → Machine B via SSH
-Machine B → Machine A via SSH
+<LINUX_MACHINE_A> → <LINUX_MACHINE_B> via SSH
+<LINUX_MACHINE_B> → <LINUX_MACHINE_A> via SSH
 ```
 
 The lab demonstrated:
 
-- SSH role reversal;
-- SSH server activation;
-- port 22 listening verification;
-- firewall rule configuration;
-- fingerprint trust workflow;
-- safe post-lab shutdown of SSH server;
-- secure documentation practices.
+* SSH role reversal;
+* SSH server installation and activation;
+* port 22 listening verification;
+* firewall rule configuration;
+* SSH fingerprint trust workflow;
+* safe post-lab SSH server shutdown;
+* secure technical documentation practices.
 
 ---
 
-## 23. Conclusion
+## 24. Conclusion
 
 This lab demonstrates a practical SSH troubleshooting workflow in a Linux homelab.
 
-The most important lesson is:
+The key lesson is:
 
-> SSH connectivity depends on direction.  
+> SSH connectivity depends on direction.
 > The machine receiving the connection must run an SSH server.
 
-The final operational model is:
+Final operational model:
 
 ```text
-Identify IP → Test ping → Verify sshd → Check port 22 → Check firewall → Connect → Verify fingerprint → Authenticate
+Identify target IP
+→ Test ping
+→ Verify SSH server
+→ Check port 22
+→ Check firewall
+→ Connect through SSH
+→ Verify host fingerprint
+→ Authenticate
 ```
 
 This is a foundational skill for:
 
-- Linux administration;
-- IT support;
-- cybersecurity fundamentals;
-- remote troubleshooting;
-- homelab practice;
-- secure system documentation.
+* Linux administration;
+* IT support;
+* cybersecurity fundamentals;
+* remote troubleshooting;
+* homelab practice;
+* secure system documentation.
